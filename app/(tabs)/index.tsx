@@ -449,25 +449,25 @@ const SectionGrid = ({
         <View>
           <View style={styles.tableRow}>
             <View style={[styles.tableCell, styles.timeHeaderCell]}>
-              <Text style={styles.tableHeaderText}>Time</Text>
+              <Text style={styles.tableHeaderText}>Day</Text>
             </View>
-            {dayNames.map((day) => (
-              <View key={day} style={[styles.tableCell, styles.dayHeaderCell]}>
-                <Text style={styles.tableHeaderText}>{day}</Text>
+            {slotConfigs.map((slot) => (
+              <View key={slot.label} style={[styles.tableCell, styles.dayHeaderCell]}>
+                <Text style={styles.tableHeaderText}>{slot.label}</Text>
               </View>
             ))}
           </View>
-          {slotConfigs.map((slot, slotIndex) => (
-            <View key={slot.label} style={styles.tableRow}>
+          {dayNames.map((day, dayIndex) => (
+            <View key={day} style={styles.tableRow}>
               <View style={[styles.tableCell, styles.timeCell]}>
-                <Text style={styles.tableTimeText}>{slot.label}</Text>
+                <Text style={styles.tableTimeText}>{day}</Text>
               </View>
-              {dayNames.map((_, dayIndex) => {
+              {slotConfigs.map((slot, slotIndex) => {
                 const cell = section.grid[dayIndex]?.[slotIndex];
                 if (!cell) {
                   return (
                     <View
-                      key={`${dayIndex}-${slotIndex}`}
+                      key={`${day}-${slot.label}`}
                       style={[styles.tableCell, styles.emptyCell]}>
                       <Text style={styles.cellText}>—</Text>
                     </View>
@@ -477,7 +477,7 @@ const SectionGrid = ({
                 if (cell.isBreak) {
                   return (
                     <View
-                      key={`${dayIndex}-${slotIndex}`}
+                      key={`${day}-${slot.label}`}
                       style={[styles.tableCell, styles.breakCell]}>
                       <Text style={styles.breakText}>{cell.breakLabel ?? 'Break'}</Text>
                     </View>
@@ -487,7 +487,7 @@ const SectionGrid = ({
                 if (!cell.teacher) {
                   return (
                     <View
-                      key={`${dayIndex}-${slotIndex}`}
+                      key={`${day}-${slot.label}`}
                       style={[styles.tableCell, styles.emptyCell]}>
                       <Text style={styles.cellText}>Free</Text>
                     </View>
@@ -496,7 +496,7 @@ const SectionGrid = ({
 
                 return (
                   <View
-                    key={`${dayIndex}-${slotIndex}`}
+                    key={`${day}-${slot.label}`}
                     style={[
                       styles.tableCell,
                       styles.sessionCell,
@@ -520,10 +520,10 @@ const buildPdfTemplate = (payload: TimetablePayload) => {
 
   const sectionsHtml = sections
     .map((section) => {
-      const rows = slotConfigs
-        .map((slot, slotIndex) => {
-          const cells = dayNames
-            .map((_, dayIndex) => {
+      const rows = dayNames
+        .map((day, dayIndex) => {
+          const cells = slotConfigs
+            .map((slot, slotIndex) => {
               const cell = section.grid[dayIndex]?.[slotIndex];
               if (!cell) {
                 return '<td>—</td>';
@@ -538,7 +538,7 @@ const buildPdfTemplate = (payload: TimetablePayload) => {
             })
             .join('');
 
-          return `<tr><td>${slot.label}</td>${cells}</tr>`;
+          return `<tr><td>${day}</td>${cells}</tr>`;
         })
         .join('');
 
@@ -547,8 +547,8 @@ const buildPdfTemplate = (payload: TimetablePayload) => {
         <table>
           <thead>
             <tr>
-              <th>Time</th>
-              ${dayNames.map((day) => `<th>${day}</th>`).join('')}
+              <th>Day</th>
+              ${slotConfigs.map((slot) => `<th>${slot.label}</th>`).join('')}
             </tr>
           </thead>
           <tbody>${rows}</tbody>
