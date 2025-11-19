@@ -1,50 +1,46 @@
-# Welcome to your Expo app 👋
+# Daily College Timetable Generator
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A React Native (Expo) app that creates clash-free weekly timetables for colleges. Administrators can record teacher availability, configure day structures (slots, break placement, duration), visualize the generated grid, and export the final plan as a PDF for sharing with staff and students.
 
-## Get started
+## Requirements
 
-1. Install dependencies
+- Node.js 18+
+- npm 9+ (installed automatically with Node)
+- Android Emulator/Device or Expo Go for quick previews
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Getting started
 
 ```bash
-npm run reset-project
+cd timetable-app
+npm install            # install dependencies (already run once)
+npm run android        # or: npm run ios / npm run web / npm start
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Open the QR code in Expo Go or attach an emulator to view the app.
 
-## Learn more
+## Key features
 
-To learn more about developing your project with Expo, look at the following resources:
+- **Teacher pool** – capture name, subject, and weekly availability for each instructor.
+- **Flexible day templates** – set number of working days (up to 7), slots per day, slot duration, and break slot index.
+- **Automatic scheduling** – round-robin distribution ensures each slot belongs to one teacher only, avoiding clashes.
+- **Visual timetable** – responsive table summarizing each day/hour with break indicators.
+- **PDF export** – converts the timetable to a printable/downloadable PDF using `expo-print` and shares it via `expo-sharing`.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## How to use
 
-## Join the community
+1. Add every teacher along with their subject and available hours per week.
+2. Adjust the schedule settings (days, slots, start hour, slot duration, break slot).
+3. Tap **Generate timetable** – the grid will show any unallocated hours if capacity is insufficient.
+4. Tap **Download as PDF** to save/share the schedule from an Android device. On platforms where sharing isn’t available, the PDF is stored inside the app’s documents directory.
 
-Join our community of developers creating universal apps.
+## Project structure
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+- `app/(tabs)/index.tsx` – main timetable builder UI + PDF generator.
+- `app/(tabs)/explore.tsx` – in-app documentation describing the workflow.
+- `components/*` – shared UI helpers from the Expo template.
+
+## Notes
+
+- Authentication is intentionally omitted per the project brief.
+- The scheduling algorithm works with one-hour blocks; increase slot duration if you need longer sessions.
+- Feel free to integrate persistent storage (AsyncStorage/Backend) if you need to save teacher pools between sessions.
