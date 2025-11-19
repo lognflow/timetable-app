@@ -1,6 +1,6 @@
 # Daily College Timetable Generator
 
-A React Native (Expo) app that creates clash-free weekly timetables for colleges. Administrators can record teacher availability, configure day structures (slots, break placement, duration), visualize the generated grid, and export the final plan as a PDF for sharing with staff and students.
+A React Native (Expo) app that creates clash-free weekly timetables for colleges. Administrators record teacher availability and the app automatically builds 09:00–16:30 schedules (tea break 11:00–11:30, lunch break 13:30–14:30) for Section A and Section B across all five working days, with a single PDF export for sharing.
 
 ## Requirements
 
@@ -21,17 +21,16 @@ Open the QR code in Expo Go or attach an emulator to view the app.
 ## Key features
 
 - **Teacher pool** – capture name, subject, and weekly availability for each instructor.
-- **Flexible day templates** – set number of working days (up to 7), slots per day, slot duration, and break slot index.
-- **Automatic scheduling** – round-robin distribution ensures each slot belongs to one teacher only, avoiding clashes.
-- **Visual timetable** – responsive table summarizing each day/hour with break indicators.
-- **PDF export** – converts the timetable to a printable/downloadable PDF using `expo-print` and shares it via `expo-sharing`.
+- **Two-section engine** – automatically builds separate tables for Section A and Section B while keeping teachers clash-free across both.
+- **Fixed day template** – classes run 09:00–16:30 (Mon–Fri) with an 11:00 tea break and 13:30 lunch break baked in.
+- **Clash-free scheduling** – teachers are never double-booked across sections in the same slot and limited by their availability.
+- **Visual + PDF output** – responsive tables in-app plus one-tap PDF export via `expo-print` and `expo-sharing`.
 
 ## How to use
 
-1. Add every teacher along with their subject and available hours per week.
-2. Adjust the schedule settings (days, slots, start hour, slot duration, break slot).
-3. Tap **Generate timetable** – the grid will show any unallocated hours if capacity is insufficient.
-4. Tap **Download as PDF** to save/share the schedule from an Android device. On platforms where sharing isn’t available, the PDF is stored inside the app’s documents directory.
+1. Add every teacher along with their core subject and available hours per week (e.g., 8 hours → 4 hours per section).
+2. Tap **Generate timetables** to create clash-free grids for Sections A and B (Monday–Friday). Unplaced hours (if any) are highlighted.
+3. Tap **Download as PDF** to save/share the entire timetable pack. On platforms without sharing support, the PDF is written to the app’s documents directory.
 
 ## Project structure
 
@@ -42,5 +41,5 @@ Open the QR code in Expo Go or attach an emulator to view the app.
 ## Notes
 
 - Authentication is intentionally omitted per the project brief.
-- The scheduling algorithm works with one-hour blocks; increase slot duration if you need longer sessions.
+- The scheduling algorithm uses one-hour blocks with fixed tea/lunch breaks; adjust the source if your institute needs a different template or additional sections.
 - Feel free to integrate persistent storage (AsyncStorage/Backend) if you need to save teacher pools between sessions.

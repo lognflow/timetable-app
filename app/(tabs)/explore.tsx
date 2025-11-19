@@ -40,18 +40,20 @@ export default function TabTwoScreen() {
           creating the schedule.
         </ThemedText>
       </Collapsible>
-      <Collapsible title="2. Configure the day structure">
+      <Collapsible title="2. Day structure">
         <ThemedText>
-          By default the week spans five days with seven total slots per day (including a break).
-          You can expand up to seven days or reduce to a shorter week, adjust slot duration, and
-          choose where the common break sits.
+          Classes always run Monday to Friday, 09:00–16:30, with a 30-minute tea break at 11:00 and
+          a one-hour lunch break at 13:30. These timings are fixed, which keeps every section aligned
+          for easy supervision.
         </ThemedText>
       </Collapsible>
       <Collapsible title="3. Clash-free scheduling logic">
         <ThemedText>
-          The generator distributes teachers in a greedy round-robin cycle, always picking the
-          person with the most remaining hours and spreading them evenly across the week. Each time
-          slot belongs to a single teacher, so double-bookings are impossible by design.
+          The generator distributes teachers in a greedy round-robin cycle and evaluates Section A
+          followed by Section B for every slot. Each teacher&apos;s weekly hours are pre-split evenly
+          between the two sections (e.g., 8 hours → 4 per section). Once a teacher is picked for a
+          given day/time, they cannot be assigned elsewhere in that slot, so cross-section clashes
+          are impossible.
         </ThemedText>
       </Collapsible>
       <Collapsible title="4. Exporting the PDF">
@@ -67,9 +69,10 @@ export default function TabTwoScreen() {
       </Collapsible>
       <Collapsible title="Troubleshooting tips">
         <ThemedText>
-          If the app reports leftover hours, increase the number of teaching slots or reduce each
-          teacher&apos;s weekly allocation. When sharing is unavailable (for example on the web),
-          the PDF is still saved to your app&apos;s document directory for manual retrieval.
+          If the app reports leftover hours, either add more working days/sections or reduce each
+          teacher&apos;s weekly allocation to fit the fixed capacity. When sharing is unavailable
+          (for example on the web), the PDF is still saved to your app&apos;s document directory for
+          manual retrieval.
         </ThemedText>
       </Collapsible>
     </ParallaxScrollView>

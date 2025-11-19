@@ -27,17 +27,29 @@ type TimetableCell = {
   subject?: string;
   color?: string;
   isBreak?: boolean;
+  breakLabel?: string;
+};
+
+type SectionTimetable = {
+  name: string;
+  grid: TimetableCell[][];
 };
 
 type TimetablePayload = {
   dayNames: string[];
-  slotLabels: string[];
-  grid: TimetableCell[][];
+  slotConfigs: SlotConfig[];
+  sections: SectionTimetable[];
   stats: {
     totalTeachingSlots: number;
     requestedHours: number;
     unplacedHours: number;
   };
+};
+
+type SlotConfig = {
+  label: string;
+  isBreak?: boolean;
+  breakLabel?: string;
 };
 
 const COLOR_POOL = [
@@ -51,7 +63,21 @@ const COLOR_POOL = [
   '#b45309',
 ];
 
-const DEFAULT_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const DEFAULT_DAY_BANK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const ACTIVE_DAY_COUNT = 5;
+
+const FIXED_SLOTS: SlotConfig[] = [
+  { label: '09:00 - 10:00' },
+  { label: '10:00 - 11:00' },
+  { label: '11:00 - 11:30', isBreak: true, breakLabel: 'Tea Break' },
+  { label: '11:30 - 12:30' },
+  { label: '12:30 - 13:30' },
+  { label: '13:30 - 14:30', isBreak: true, breakLabel: 'Lunch Break' },
+  { label: '14:30 - 15:30' },
+  { label: '15:30 - 16:30' },
+];
+
+const SECTION_NAMES = ['Section A', 'Section B'];
 
 export default function HomeScreen() {
   const [teacherName, setTeacherName] = useState('');
@@ -59,52 +85,21 @@ export default function HomeScreen() {
   const [hoursPerWeek, setHoursPerWeek] = useState('');
   const [teachers, setTeachers] = useState<Teacher[]>([]);
 
-  const [daysInput, setDaysInput] = useState('5');
-  const [slotsInput, setSlotsInput] = useState('7');
-  const [breakInput, setBreakInput] = useState('4');
-  const [startHourInput, setStartHourInput] = useState('9');
-  const [slotDurationInput, setSlotDurationInput] = useState('60');
-
   const [timetable, setTimetable] = useState<TimetablePayload | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
 
-  const daysCount = useMemo(() => sanitizeNumber(daysInput, 1, 7), [daysInput]);
-  const slotsPerDay = useMemo(() => sanitizeNumber(slotsInput, 3, 10), [slotsInput]);
-  const breakSlotIndex = useMemo(() => {
-    if (!breakInput) {
-      return null;
-    }
-    const numeric = Number(breakInput);
-    if (Number.isNaN(numeric)) {
-      return null;
-    }
-    const zeroBased = Math.floor(numeric) - 1;
-    return Math.min(Math.max(zeroBased, 0), slotsPerDay - 1);
-  }, [breakInput, slotsPerDay]);
-  const dayNames = useMemo(() => {
-    if (!daysCount) {
-      return [];
-    }
-    if (daysCount <= DEFAULT_DAYS.length) {
-      return DEFAULT_DAYS.slice(0, daysCount);
-    }
-    return Array.from({ length: daysCount }, (_, index) => `Day ${index + 1}`);
-  }, [daysCount]);
-
+  const sectionsCount = SECTION_NAMES.length;
+  const dayNames = useMemo(() => DEFAULT_DAY_BANK.slice(0, ACTIVE_DAY_COUNT), []);
+  const slotConfigs = FIXED_SLOTS;
   const totalRequestedHours = useMemo(
     () => teachers.reduce((acc, item) => acc + item.hours, 0),
     [teachers],
   );
 
-  function sanitizeNumber(value: string, min: number, max: number) {
-    const numeric = Number(value);
-    if (Number.isNaN(numeric)) {
-      return min;
-    }
-    return Math.min(Math.max(Math.floor(numeric), min), max);
-  }
+  const totalAvailableTeachingSlots =
+    dayNames.length * slotConfigs.filter((slot) => !slot.isBreak).length * sectionsCount;
 
   const handleAddTeacher = () => {
     setStatusMessage(null);
@@ -138,85 +133,103 @@ export default function HomeScreen() {
     setStatusMessage(null);
   };
 
-  const buildSlotLabels = (durationMinutes: number, startHour: number) => {
-    return Array.from({ length: slotsPerDay }, (_, slotIndex) => {
-      const slotStartMinutes = startHour * 60 + slotIndex * durationMinutes;
-      const slotEndMinutes = slotStartMinutes + durationMinutes;
-      return `${humanizeMinutes(slotStartMinutes)} - ${humanizeMinutes(slotEndMinutes)}`;
-    });
-  };
-
   const handleGenerate = () => {
     if (!teachers.length) {
       Alert.alert('Add teachers', 'Please add at least one teacher before generating.');
       return;
     }
 
-    const durationMinutes = sanitizeNumber(slotDurationInput, 30, 120);
-    const startHour = sanitizeNumber(startHourInput, 7, 12);
-
-    const slotLabels = buildSlotLabels(durationMinutes, startHour);
-    const breakIndex = breakSlotIndex ?? null;
-
     setIsGenerating(true);
     setStatusMessage(null);
 
     try {
-      const matrix: TimetableCell[][] = Array.from({ length: dayNames.length }, () =>
-        Array.from({ length: slotsPerDay }, (_, slotIndex) => ({
-          isBreak: breakIndex !== null && slotIndex === breakIndex,
-        })),
-      );
+      const sections: SectionTimetable[] = SECTION_NAMES.map((sectionName) => {
 
-      const teachingPositions: { dayIndex: number; slotIndex: number }[] = [];
-      matrix.forEach((day, dayIndex) => {
-        day.forEach((cell, slotIndex) => {
-          if (!cell.isBreak) {
-            teachingPositions.push({ dayIndex, slotIndex });
-          }
-        });
+        const grid: TimetableCell[][] = dayNames.map(() =>
+          slotConfigs.map((slot) =>
+            slot.isBreak
+              ? {
+                  isBreak: true,
+                  breakLabel: slot.breakLabel,
+                }
+              : {},
+          ),
+        );
+
+        return { name: sectionName, grid };
       });
 
-      const totalTeachingSlots = teachingPositions.length;
-      const queue = teachers.map((teacher) => ({
-        ...teacher,
-        remaining: teacher.hours,
-        assigned: 0,
-      }));
-
-      teachingPositions.forEach(({ dayIndex, slotIndex }) => {
-        queue.sort((a, b) => {
-          if (b.remaining !== a.remaining) {
-            return b.remaining - a.remaining;
-          }
-          if (a.assigned !== b.assigned) {
-            return a.assigned - b.assigned;
-          }
-          return a.name.localeCompare(b.name);
-        });
-        const nextTeacher = queue.find((teacher) => teacher.remaining > 0);
-        if (!nextTeacher) {
-          return;
-        }
-
-        matrix[dayIndex][slotIndex] = {
-          teacher: nextTeacher.name,
-          subject: nextTeacher.subject,
-          color: nextTeacher.color,
+      type TeacherState = Teacher & {
+        remainingTotal: number;
+        sectionRemaining: number[];
+        assigned: number;
+      };
+      const teacherState: TeacherState[] = teachers.map((teacher) => {
+        const basePerSection = Math.floor(teacher.hours / sectionsCount);
+        const remainder = teacher.hours % sectionsCount;
+        const sectionRemaining = SECTION_NAMES.map((_, index) =>
+          basePerSection + (index < remainder ? 1 : 0),
+        );
+        return {
+          ...teacher,
+          remainingTotal: teacher.hours,
+          sectionRemaining,
+          assigned: 0,
         };
-
-        nextTeacher.remaining -= 1;
-        nextTeacher.assigned += 1;
       });
 
-      const unplacedHours = queue.reduce((acc, teacher) => acc + teacher.remaining, 0);
+      dayNames.forEach((_, dayIndex) => {
+        slotConfigs.forEach((slot, slotIndex) => {
+          if (slot.isBreak) {
+            return;
+          }
+
+          const slotAssignments = new Set<string>();
+
+          sections.forEach((section, sectionIdx) => {
+            const candidate = teacherState
+              .filter(
+                (teacher) =>
+                  teacher.remainingTotal > 0 &&
+                  teacher.sectionRemaining[sectionIdx] > 0 &&
+                  !slotAssignments.has(teacher.id),
+              )
+              .sort((a, b) => {
+                if (b.remainingTotal !== a.remainingTotal) {
+                  return b.remainingTotal - a.remainingTotal;
+                }
+                if (a.assigned !== b.assigned) {
+                  return a.assigned - b.assigned;
+                }
+                return a.name.localeCompare(b.name);
+              })[0];
+
+            if (!candidate) {
+              return;
+            }
+
+            section.grid[dayIndex][slotIndex] = {
+              teacher: candidate.name,
+              subject: candidate.subject,
+              color: candidate.color,
+            };
+
+            candidate.remainingTotal -= 1;
+            candidate.sectionRemaining[sectionIdx] -= 1;
+            candidate.assigned += 1;
+            slotAssignments.add(candidate.id);
+          });
+        });
+      });
+
+      const unplacedHours = teacherState.reduce((acc, teacher) => acc + teacher.remainingTotal, 0);
 
       setTimetable({
         dayNames,
-        slotLabels,
-        grid: matrix,
+        slotConfigs,
+        sections,
         stats: {
-          totalTeachingSlots,
+          totalTeachingSlots: totalAvailableTeachingSlots,
           requestedHours: totalRequestedHours,
           unplacedHours,
         },
@@ -224,10 +237,10 @@ export default function HomeScreen() {
 
       if (unplacedHours > 0) {
         setStatusMessage(
-          `Not enough teaching slots for all availability. ${unplacedHours} hour(s) still unassigned.`,
+          `Only ${totalAvailableTeachingSlots} teaching hours are available. ${unplacedHours} hour(s) could not be scheduled.`,
         );
       } else {
-        setStatusMessage('Timetable generated successfully with zero clashes.');
+        setStatusMessage('Generated clash-free schedules for every section.');
       }
     } finally {
       setIsGenerating(false);
@@ -280,8 +293,8 @@ export default function HomeScreen() {
       <ScrollView contentContainerStyle={styles.container}>
         <Text style={styles.h1}>Daily College Timetable Generator</Text>
         <Text style={styles.subtitle}>
-          Capture teacher availability, auto-build a clash-free schedule, and export it as PDF for
-          easy sharing.
+          Capture teacher availability, create multi-section schedules, and export them as PDF files
+          with guaranteed clash-free assignments.
         </Text>
 
         <View style={styles.card}>
@@ -332,61 +345,21 @@ export default function HomeScreen() {
 
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Schedule settings</Text>
-          <View style={styles.inlineFields}>
-            <View style={styles.inlineField}>
-              <Text style={styles.label}>Days / week</Text>
-              <TextInput
-                value={daysInput}
-                onChangeText={(text) => setDaysInput(text.replace(/[^0-9]/g, ''))}
-                keyboardType="numeric"
-                style={styles.input}
-                placeholder="5"
-              />
-            </View>
-            <View style={styles.inlineField}>
-              <Text style={styles.label}>Slots / day</Text>
-              <TextInput
-                value={slotsInput}
-                onChangeText={(text) => setSlotsInput(text.replace(/[^0-9]/g, ''))}
-                keyboardType="numeric"
-                style={styles.input}
-                placeholder="7"
-              />
-            </View>
-          </View>
-          <View style={styles.inlineFields}>
-            <View style={styles.inlineField}>
-              <Text style={styles.label}>Break slot (1-index)</Text>
-              <TextInput
-                value={breakInput}
-                onChangeText={(text) => setBreakInput(text.replace(/[^0-9]/g, ''))}
-                keyboardType="numeric"
-                style={styles.input}
-                placeholder="4"
-              />
-            </View>
-            <View style={styles.inlineField}>
-              <Text style={styles.label}>Start hour (24h)</Text>
-              <TextInput
-                value={startHourInput}
-                onChangeText={(text) => setStartHourInput(text.replace(/[^0-9]/g, ''))}
-                keyboardType="numeric"
-                style={styles.input}
-                placeholder="9"
-              />
-            </View>
-          </View>
-          <View style={styles.inlineFields}>
-            <View style={styles.inlineField}>
-              <Text style={styles.label}>Slot duration (minutes)</Text>
-              <TextInput
-                value={slotDurationInput}
-                onChangeText={(text) => setSlotDurationInput(text.replace(/[^0-9]/g, ''))}
-                keyboardType="numeric"
-                style={styles.input}
-                placeholder="60"
-              />
-            </View>
+          <Text style={styles.helperText}>
+            Sessions run Monday to Friday from 09:00 to 16:30, with fixed tea (11:00-11:30) and lunch
+            (13:30-14:30) breaks. Timetables are produced for Section A and Section B automatically.
+          </Text>
+          <View style={styles.slotLegend}>
+            {slotConfigs.map((slot) => (
+              <View key={slot.label} style={styles.slotLegendRow}>
+                <Text style={styles.slotLegendLabel}>{slot.label}</Text>
+                {slot.isBreak ? (
+                  <Text style={styles.breakBadge}>{slot.breakLabel}</Text>
+                ) : (
+                  <Text style={styles.slotBadge}>Class</Text>
+                )}
+              </View>
+            ))}
           </View>
         </View>
 
@@ -395,7 +368,7 @@ export default function HomeScreen() {
           style={[styles.button, isGenerating && styles.buttonDisabled]}
           disabled={isGenerating || !teachers.length}>
           <Text style={styles.buttonLabel}>
-            {isGenerating ? 'Generating…' : 'Generate timetable'}
+            {isGenerating ? 'Generating…' : 'Generate timetables'}
           </Text>
         </TouchableOpacity>
 
@@ -403,7 +376,10 @@ export default function HomeScreen() {
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Summary</Text>
             <Text style={styles.summaryText}>
-              Teaching capacity:{' '}
+              Sections: <Text style={styles.summaryHighlight}>{sectionsCount}</Text>
+            </Text>
+            <Text style={styles.summaryText}>
+              Total capacity:{' '}
               <Text style={styles.summaryHighlight}>{timelineSummary.totalTeachingSlots} hours</Text>
             </Text>
             <Text style={styles.summaryText}>
@@ -433,7 +409,14 @@ export default function HomeScreen() {
           <>
             <View style={styles.card}>
               <Text style={styles.cardTitle}>Week overview</Text>
-              <TimetableGrid timetable={timetable} />
+              {timetable.sections.map((section) => (
+                <SectionGrid
+                  key={section.name}
+                  section={section}
+                  dayNames={timetable.dayNames}
+                  slotConfigs={timetable.slotConfigs}
+                />
+              ))}
             </View>
             <TouchableOpacity
               onPress={handleExportPdf}
@@ -450,99 +433,127 @@ export default function HomeScreen() {
   );
 }
 
-const TimetableGrid = ({ timetable }: { timetable: TimetablePayload }) => {
-  const { dayNames, slotLabels, grid } = timetable;
-
+const SectionGrid = ({
+  section,
+  dayNames,
+  slotConfigs,
+}: {
+  section: SectionTimetable;
+  dayNames: string[];
+  slotConfigs: SlotConfig[];
+}) => {
   return (
-    <ScrollView horizontal>
-      <View>
-        <View style={styles.tableRow}>
-          <View style={[styles.tableCell, styles.timeHeaderCell]}>
-            <Text style={styles.tableHeaderText}>Time</Text>
+    <View style={styles.sectionContainer}>
+      <Text style={styles.sectionTitle}>{section.name}</Text>
+      <ScrollView horizontal>
+        <View>
+          <View style={styles.tableRow}>
+            <View style={[styles.tableCell, styles.timeHeaderCell]}>
+              <Text style={styles.tableHeaderText}>Time</Text>
+            </View>
+            {dayNames.map((day) => (
+              <View key={day} style={[styles.tableCell, styles.dayHeaderCell]}>
+                <Text style={styles.tableHeaderText}>{day}</Text>
+              </View>
+            ))}
           </View>
-          {dayNames.map((day) => (
-            <View key={day} style={[styles.tableCell, styles.dayHeaderCell]}>
-              <Text style={styles.tableHeaderText}>{day}</Text>
+          {slotConfigs.map((slot, slotIndex) => (
+            <View key={slot.label} style={styles.tableRow}>
+              <View style={[styles.tableCell, styles.timeCell]}>
+                <Text style={styles.tableTimeText}>{slot.label}</Text>
+              </View>
+              {dayNames.map((_, dayIndex) => {
+                const cell = section.grid[dayIndex]?.[slotIndex];
+                if (!cell) {
+                  return (
+                    <View
+                      key={`${dayIndex}-${slotIndex}`}
+                      style={[styles.tableCell, styles.emptyCell]}>
+                      <Text style={styles.cellText}>—</Text>
+                    </View>
+                  );
+                }
+
+                if (cell.isBreak) {
+                  return (
+                    <View
+                      key={`${dayIndex}-${slotIndex}`}
+                      style={[styles.tableCell, styles.breakCell]}>
+                      <Text style={styles.breakText}>{cell.breakLabel ?? 'Break'}</Text>
+                    </View>
+                  );
+                }
+
+                if (!cell.teacher) {
+                  return (
+                    <View
+                      key={`${dayIndex}-${slotIndex}`}
+                      style={[styles.tableCell, styles.emptyCell]}>
+                      <Text style={styles.cellText}>Free</Text>
+                    </View>
+                  );
+                }
+
+                return (
+                  <View
+                    key={`${dayIndex}-${slotIndex}`}
+                    style={[
+                      styles.tableCell,
+                      styles.sessionCell,
+                      cell.color && { borderColor: cell.color },
+                    ]}>
+                    <Text style={styles.cellTeacher}>{cell.teacher}</Text>
+                    <Text style={styles.cellSubject}>{cell.subject}</Text>
+                  </View>
+                );
+              })}
             </View>
           ))}
         </View>
-        {slotLabels.map((label, slotIndex) => (
-          <View key={label} style={styles.tableRow}>
-            <View style={[styles.tableCell, styles.timeCell]}>
-              <Text style={styles.tableTimeText}>{label}</Text>
-            </View>
-            {dayNames.map((_, dayIndex) => {
-              const cell = grid[dayIndex]?.[slotIndex];
-              if (!cell) {
-                return (
-                  <View key={`${dayIndex}-${slotIndex}`} style={[styles.tableCell, styles.emptyCell]}>
-                    <Text style={styles.cellText}>—</Text>
-                  </View>
-                );
-              }
-
-              if (cell.isBreak) {
-                return (
-                  <View key={`${dayIndex}-${slotIndex}`} style={[styles.tableCell, styles.breakCell]}>
-                    <Text style={styles.breakText}>Break</Text>
-                  </View>
-                );
-              }
-
-              return (
-                <View
-                  key={`${dayIndex}-${slotIndex}`}
-                  style={[
-                    styles.tableCell,
-                    styles.sessionCell,
-                    cell.color && { borderColor: cell.color },
-                  ]}>
-                  {cell.teacher ? (
-                    <>
-                      <Text style={styles.cellTeacher}>{cell.teacher}</Text>
-                      <Text style={styles.cellSubject}>{cell.subject}</Text>
-                    </>
-                  ) : (
-                    <Text style={styles.cellText}>Free</Text>
-                  )}
-                </View>
-              );
-            })}
-          </View>
-        ))}
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 };
 
-const humanizeMinutes = (minutes: number) => {
-  const hour24 = Math.floor(minutes / 60);
-  const mins = minutes % 60;
-  const suffix = hour24 >= 12 ? 'PM' : 'AM';
-  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
-  return `${hour12}:${mins.toString().padStart(2, '0')} ${suffix}`;
-};
-
 const buildPdfTemplate = (payload: TimetablePayload) => {
-  const { dayNames, slotLabels, grid } = payload;
-  const tableRows = slotLabels
-    .map((label, slotIndex) => {
-      const cells = dayNames
-        .map((_, dayIndex) => {
-          const cell = grid[dayIndex]?.[slotIndex];
-          if (!cell) {
-            return '<td>Free</td>';
-          }
-          if (cell.isBreak) {
-            return '<td style="background:#facc15;font-weight:600;text-align:center;">Break</td>';
-          }
-          if (!cell.teacher) {
-            return '<td>Free</td>';
-          }
-          return `<td><strong>${cell.teacher}</strong><br/><small>${cell.subject}</small></td>`;
+  const { dayNames, slotConfigs, sections } = payload;
+
+  const sectionsHtml = sections
+    .map((section) => {
+      const rows = slotConfigs
+        .map((slot, slotIndex) => {
+          const cells = dayNames
+            .map((_, dayIndex) => {
+              const cell = section.grid[dayIndex]?.[slotIndex];
+              if (!cell) {
+                return '<td>—</td>';
+              }
+              if (cell.isBreak) {
+                return `<td style="background:#fef3c7;font-weight:600;">${cell.breakLabel ?? 'Break'}</td>`;
+              }
+              if (!cell.teacher) {
+                return '<td>Free</td>';
+              }
+              return `<td><strong>${cell.teacher}</strong><br/><small>${cell.subject}</small></td>`;
+            })
+            .join('');
+
+          return `<tr><td>${slot.label}</td>${cells}</tr>`;
         })
         .join('');
-      return `<tr><td>${label}</td>${cells}</tr>`;
+
+      return `
+        <h2 style="margin-top:32px;">${section.name}</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              ${dayNames.map((day) => `<th>${day}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
     })
     .join('');
 
@@ -551,9 +562,9 @@ const buildPdfTemplate = (payload: TimetablePayload) => {
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <style>
-          body { font-family: Arial, sans-serif; padding: 24px; }
+          body { font-family: Arial, sans-serif; padding: 32px; }
           h1 { text-align: center; }
-          table { width: 100%; border-collapse: collapse; margin-top: 24px; }
+          table { width: 100%; border-collapse: collapse; margin-top: 12px; }
           th, td { border: 1px solid #e5e7eb; padding: 8px; text-align: center; }
           th { background: #2563eb; color: white; }
           td { min-width: 120px; }
@@ -561,17 +572,7 @@ const buildPdfTemplate = (payload: TimetablePayload) => {
       </head>
       <body>
         <h1>Weekly Timetable</h1>
-        <table>
-          <thead>
-            <tr>
-              <th>Time</th>
-              ${dayNames.map((day) => `<th>${day}</th>`).join('')}
-            </tr>
-          </thead>
-          <tbody>
-            ${tableRows}
-          </tbody>
-        </table>
+        ${sectionsHtml}
       </body>
     </html>
   `;
@@ -610,6 +611,11 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     marginBottom: 12,
+  },
+  helperText: {
+    color: '#475569',
+    marginBottom: 12,
+    lineHeight: 18,
   },
   input: {
     borderWidth: 1,
@@ -673,6 +679,41 @@ const styles = StyleSheet.create({
     color: '#475569',
     marginBottom: 6,
   },
+  slotLegend: {
+    marginTop: 8,
+    gap: 6,
+  },
+  slotLegendRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  slotLegendLabel: {
+    fontWeight: '600',
+  },
+  slotBadge: {
+    backgroundColor: '#dbeafe',
+    color: '#1d4ed8',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 999,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  breakBadge: {
+    backgroundColor: '#fef3c7',
+    color: '#92400e',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 999,
+    fontSize: 12,
+    fontWeight: '600',
+  },
   summaryText: {
     fontSize: 14,
     color: '#1f2937',
@@ -692,6 +733,14 @@ const styles = StyleSheet.create({
   statusText: {
     color: '#0369a1',
     textAlign: 'center',
+  },
+  sectionContainer: {
+    marginBottom: 24,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    marginBottom: 8,
   },
   tableRow: {
     flexDirection: 'row',
