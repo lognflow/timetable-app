@@ -250,9 +250,9 @@ export default function HomeScreen() {
       style={styles.flex}
       behavior={Platform.select({ ios: 'padding', android: undefined })}>
       <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.h1}>Daily College Timetable Generator</Text>
+        <Text style={styles.h1}>NIE College Timetable Generator</Text>
         <Text style={styles.subtitle}>
-          Capture teacher availability, create multi-section schedules, and view clash-free plans for
+          Capture teacher availability,and gives clash-free plans for
           every section.
         </Text>
 
