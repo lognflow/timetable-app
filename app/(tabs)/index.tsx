@@ -1,6 +1,3 @@
-import * as Print from 'expo-print';
-import { cacheDirectory, copyAsync, documentDirectory } from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
 import React, { useMemo, useState } from 'react';
 import {
   Alert,
@@ -88,7 +85,6 @@ export default function HomeScreen() {
   const [timetable, setTimetable] = useState<TimetablePayload | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [isExporting, setIsExporting] = useState(false);
 
   const sectionsCount = SECTION_NAMES.length;
   const dayNames = useMemo(() => DEFAULT_DAY_BANK.slice(0, ACTIVE_DAY_COUNT), []);
@@ -247,43 +243,6 @@ export default function HomeScreen() {
     }
   };
 
-  const handleExportPdf = async () => {
-    if (!timetable) {
-      Alert.alert('No timetable', 'Generate a timetable before exporting.');
-      return;
-    }
-
-    try {
-      setIsExporting(true);
-      setStatusMessage('Preparing PDF...');
-
-      const html = buildPdfTemplate(timetable);
-      const pdfFile = await Print.printToFileAsync({ html });
-      const targetRoot = documentDirectory ?? cacheDirectory;
-      const targetPath = targetRoot
-        ? `${targetRoot}timetable-${Date.now()}.pdf`
-        : pdfFile.uri;
-
-      if (targetRoot) {
-        await copyAsync({ from: pdfFile.uri, to: targetPath });
-      }
-
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(targetPath, {
-          dialogTitle: 'Share timetable PDF',
-        });
-        setStatusMessage('PDF generated and sharing sheet opened.');
-      } else {
-        setStatusMessage(`PDF saved locally: ${targetPath}`);
-      }
-    } catch (error) {
-      console.error(error);
-      Alert.alert('Export failed', 'Unable to generate the PDF timetable.');
-    } finally {
-      setIsExporting(false);
-    }
-  };
-
   const timelineSummary = timetable?.stats;
 
   return (
@@ -293,8 +252,8 @@ export default function HomeScreen() {
       <ScrollView contentContainerStyle={styles.container}>
         <Text style={styles.h1}>Daily College Timetable Generator</Text>
         <Text style={styles.subtitle}>
-          Capture teacher availability, create multi-section schedules, and export them as PDF files
-          with guaranteed clash-free assignments.
+          Capture teacher availability, create multi-section schedules, and view clash-free plans for
+          every section.
         </Text>
 
         <View style={styles.card}>
@@ -406,27 +365,17 @@ export default function HomeScreen() {
         )}
 
         {timetable && (
-          <>
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Week overview</Text>
-              {timetable.sections.map((section) => (
-                <SectionGrid
-                  key={section.name}
-                  section={section}
-                  dayNames={timetable.dayNames}
-                  slotConfigs={timetable.slotConfigs}
-                />
-              ))}
-            </View>
-            <TouchableOpacity
-              onPress={handleExportPdf}
-              style={[styles.button, styles.secondaryButton, isExporting && styles.buttonDisabled]}
-              disabled={isExporting}>
-              <Text style={styles.buttonLabel}>
-                {isExporting ? 'Preparing PDF…' : 'Download as PDF'}
-              </Text>
-            </TouchableOpacity>
-          </>
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Week overview</Text>
+            {timetable.sections.map((section) => (
+              <SectionGrid
+                key={section.name}
+                section={section}
+                dayNames={timetable.dayNames}
+                slotConfigs={timetable.slotConfigs}
+              />
+            ))}
+          </View>
         )}
       </ScrollView>
     </KeyboardAvoidingView>
@@ -515,69 +464,6 @@ const SectionGrid = ({
   );
 };
 
-const buildPdfTemplate = (payload: TimetablePayload) => {
-  const { dayNames, slotConfigs, sections } = payload;
-
-  const sectionsHtml = sections
-    .map((section) => {
-      const rows = dayNames
-        .map((day, dayIndex) => {
-          const cells = slotConfigs
-            .map((slot, slotIndex) => {
-              const cell = section.grid[dayIndex]?.[slotIndex];
-              if (!cell) {
-                return '<td>—</td>';
-              }
-              if (cell.isBreak) {
-                return `<td style="background:#fef3c7;font-weight:600;">${cell.breakLabel ?? 'Break'}</td>`;
-              }
-              if (!cell.teacher) {
-                return '<td>Free</td>';
-              }
-              return `<td><strong>${cell.teacher}</strong><br/><small>${cell.subject}</small></td>`;
-            })
-            .join('');
-
-          return `<tr><td>${day}</td>${cells}</tr>`;
-        })
-        .join('');
-
-      return `
-        <h2 style="margin-top:32px;">${section.name}</h2>
-        <table>
-          <thead>
-            <tr>
-              <th>Day</th>
-              ${slotConfigs.map((slot) => `<th>${slot.label}</th>`).join('')}
-            </tr>
-          </thead>
-          <tbody>${rows}</tbody>
-        </table>
-      `;
-    })
-    .join('');
-
-  return `
-    <html>
-      <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <style>
-          body { font-family: Arial, sans-serif; padding: 32px; }
-          h1 { text-align: center; }
-          table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-          th, td { border: 1px solid #e5e7eb; padding: 8px; text-align: center; }
-          th { background: #2563eb; color: white; }
-          td { min-width: 120px; }
-        </style>
-      </head>
-      <body>
-        <h1>Weekly Timetable</h1>
-        ${sectionsHtml}
-      </body>
-    </html>
-  `;
-};
-
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
@@ -631,9 +517,6 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 12,
     alignItems: 'center',
-  },
-  secondaryButton: {
-    backgroundColor: '#0f766e',
   },
   buttonDisabled: {
     opacity: 0.7,

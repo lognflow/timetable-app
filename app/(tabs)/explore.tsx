@@ -1,7 +1,6 @@
 import { StyleSheet } from 'react-native';
 
 import { Collapsible } from '@/components/ui/collapsible';
-import { ExternalLink } from '@/components/external-link';
 import ParallaxScrollView from '@/components/parallax-scroll-view';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -31,7 +30,7 @@ export default function TabTwoScreen() {
       </ThemedView>
       <ThemedText>
         Use this guide to understand how the Daily College Timetable Generator allocates sessions
-        and how to make the most of the PDF export workflow.
+        and how to interpret the final multi-section timetable.
       </ThemedText>
       <Collapsible title="1. Capture availability">
         <ThemedText>
@@ -56,23 +55,18 @@ export default function TabTwoScreen() {
           are impossible.
         </ThemedText>
       </Collapsible>
-      <Collapsible title="4. Exporting the PDF">
+      <Collapsible title="4. Reviewing the grid">
         <ThemedText>
-          Once you are satisfied with the grid, tap “Download as PDF”. We rely on{' '}
-          <ThemedText type="defaultSemiBold">expo-print</ThemedText> to render an HTML table into a
-          PDF and <ThemedText type="defaultSemiBold">expo-sharing</ThemedText> to open the native
-          share sheet on Android devices.
+          After generating, scroll through Section A and Section B. Each row corresponds to a day,
+          each column to a fixed slot, and break cells are highlighted for quick scanning. Use the
+          capacity summary above the tables to see whether any hours were left unscheduled.
         </ThemedText>
-        <ExternalLink href="https://docs.expo.dev/versions/latest/sdk/print/">
-          <ThemedText type="link">Expo Print documentation</ThemedText>
-        </ExternalLink>
       </Collapsible>
       <Collapsible title="Troubleshooting tips">
         <ThemedText>
-          If the app reports leftover hours, either add more working days/sections or reduce each
-          teacher&apos;s weekly allocation to fit the fixed capacity. When sharing is unavailable
-          (for example on the web), the PDF is still saved to your app&apos;s document directory for
-          manual retrieval.
+          If the app reports leftover hours, reduce each teacher&apos;s weekly allocation to fit the
+          total number of teaching slots (5 days × 6 sessions × 2 sections). Double-check teacher
+          inputs for typos—availability must be whole hours.
         </ThemedText>
       </Collapsible>
     </ParallaxScrollView>
